@@ -1,9 +1,10 @@
 const FILES = __OFFLINE_FILES__;
 const PREFIX = `qa-toolbox-offline:${self.registration.scope}:`;
 const CACHE = `${PREFIX}__OFFLINE_VERSION__`;
-const urls = FILES.map((file) => new URL(file, self.registration.scope).href);
+const home = self.registration.scope;
+const urls = FILES.map((file) => file === "index.html" ? home : new URL(file, home).href);
 const files = new Set(urls);
-const home = new URL("index.html", self.registration.scope).href;
+const index = new URL("index.html", home).pathname;
 
 async function save() {
   const existed = await caches.has(CACHE);
@@ -57,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   const scope = new URL(self.registration.scope);
   const isHome = event.request.mode === "navigate" && url.origin === scope.origin
-    && (url.pathname === scope.pathname || url.pathname === new URL(home).pathname);
+    && (url.pathname === scope.pathname || url.pathname === index);
   if (!isHome && !files.has(url.href)) return;
   event.respondWith((async () => {
     if (!await caches.has(CACHE)) return fetch(event.request);

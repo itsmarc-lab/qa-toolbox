@@ -1,6 +1,6 @@
-# QA Toolbox — v1.0.0
+# QA Toolbox — v1.0.1
 
-[![Version](https://img.shields.io/badge/version-1.0.0-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
+[![Version](https://img.shields.io/badge/version-1.0.1-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
 [![Node.js](https://img.shields.io/badge/node-20.19%2B_(20.x)_or_22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
@@ -88,7 +88,7 @@ The browser-only clipboard checks in [bug-report-clipboard.browser.test.js](./sc
 
 ## Versioning
 
-The project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). The current initial release is **1.0.0**. Record future changes in [CHANGELOG.md](./CHANGELOG.md): use patch versions for compatible fixes, minor versions for compatible features, and major versions for breaking changes.
+The project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`). Record changes in [CHANGELOG.md](./CHANGELOG.md): use patch versions for compatible fixes, minor versions for compatible features, and major versions for breaking changes.
 
 After committing the changelog and other changes, `npm run release:patch`, `npm run release:minor`, or `npm run release:major` updates the package version, lockfile, README version and badge, and creates a Git commit and tag. These commands do not update the changelog or publish to GitHub.
 

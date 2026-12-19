@@ -64,7 +64,8 @@ test("saving caches the home page and lazy-loaded tools for offline use", async 
   const w = worker();
   assert.equal((await w.message("SAVE_OFFLINE")).ready, true);
   w.setNetwork(false);
-  assert.equal(await w.request(`${scope}?test=1`), `cached ${scope}index.html`);
+  assert.equal(await w.request(`${scope}?test=1`), `cached ${scope}`);
+  assert.equal(await w.request(`${scope}index.html`), `cached ${scope}`);
   assert.equal(await w.request(`${scope}assets/tool.js`, "cors", "GET", new Headers({ Origin: "https://example.test" })), `cached ${scope}assets/tool.js`);
   assert.equal(await w.request(scope, "navigate", "POST"), undefined);
 });
@@ -85,10 +86,12 @@ test("updates retain the old cache if downloading the new version fails", async 
 
 test("a successful update replaces only this toolbox's old cache", async () => {
   const w = worker();
-  w.stores.set(`${prefix}old`, new Map([["old", "saved"]]));
+  w.stores.set(`${prefix}old`, new Map([[`${scope}index.html`, "old home"]]));
   w.stores.set("unrelated", new Map());
   await w.lifecycle("install"); await w.lifecycle("activate");
   assert.equal((await w.message("OFFLINE_STATUS")).ready, true);
   assert.equal(w.stores.has(`${prefix}old`), false);
   assert.equal(w.stores.has("unrelated"), true);
+  w.setNetwork(false);
+  assert.equal(await w.request(scope), `cached ${scope}`);
 });

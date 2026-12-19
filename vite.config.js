@@ -26,6 +26,7 @@ function offlineWorker() {
       const hash = createHash("sha256");
       for (const file of files) { hash.update(file); hash.update(await readFile(path.join(output, file))); }
       const template = await readFile(new URL("./src/offline-worker.js", import.meta.url), "utf8");
+      hash.update(template);
       const worker = template.replace("__OFFLINE_FILES__", JSON.stringify(files.map((file) => file.split(path.sep).join("/"))))
         .replace("__OFFLINE_VERSION__", hash.digest("hex").slice(0, 16));
       await writeFile(path.join(output, "sw.js"), worker);
