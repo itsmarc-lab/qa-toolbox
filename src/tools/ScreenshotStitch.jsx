@@ -52,6 +52,7 @@ function drawAnnotation(ctx, annotation) {
   } else if (annotation.type === "text") {
     const fontSize = annotation.size || 32;
     ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+    ctx.textAlign = "left";
     ctx.textBaseline = "top";
     const metrics = ctx.measureText(annotation.text);
     const padding = fontSize * .35;
@@ -103,7 +104,7 @@ function layoutImages(images, layout, gap, padding, labelPosition, maxDimension)
 }
 
 // Build the final canvas; the same function is used for preview and PNG export.
-function composeCanvas(images, layout, gap, padding, background, labelPosition, maxDimension) {
+export function composeCanvas(images, layout, gap, padding, background, labelPosition, maxDimension) {
   const plan = layoutImages(images, layout, gap, padding, labelPosition, maxDimension);
   if (!plan) return null;
   const canvas = document.createElement("canvas");

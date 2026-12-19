@@ -4,6 +4,11 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the version numbers follow
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [1.0.2] - 2026-12-19
+
+### Fixed
+- Fixed screenshot text annotations shifting left in the comparison preview and exported image.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed
