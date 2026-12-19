@@ -97,9 +97,9 @@ export function BrowserInfo() {
   const full = Object.entries(data).map(([title, rows]) => `[${title}]\n` + Object.entries(rows).map(([k, v]) => `${k}: ${v}`).join("\n")).join("\n\n");
   return (<>
     <div className="bar">
-      <CopyButton className="primary" label="Copy summary" value={summary} />
+      <CopyButton label="Copy summary" value={summary} />
       <CopyButton label="Copy all" value={full} />
-      <button onClick={() => downloadText("browser-info.txt", full)}>{icon("Download")}Download</button>
+      <button className="action-download" onClick={() => downloadText("browser-info.txt", full)}>{icon("Download")}Download</button>
     </div>
     <Output text={summary} />
     <div className="cols">{Object.entries(data).map(([title, rows]) => <section key={title}><h3>{title}</h3>

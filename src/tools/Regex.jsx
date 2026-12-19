@@ -16,14 +16,52 @@ const PRESETS = {
 const MAX_REGEX_TEXT = 250000;
 const MAX_REGEX_MATCHES = 1000;
 
+export function validateRegex(pattern, flags) {
+  if (!/^(?!.*(.).*\1)[dgimsuvy]*$/.test(flags)) return { flagError: "Use d g i m s u v y, each once.", patternError: "" };
+  try { new RegExp("", flags); } catch (e) { return { flagError: e.message, patternError: "" }; }
+  try { new RegExp(pattern, flags); } catch (e) { return { flagError: "", patternError: e.message }; }
+  return { flagError: "", patternError: "" };
+}
+
+export function runRegex({ p, f, t, r, replaceMode, max }) {
+  const re = new RegExp(p, f), matches = [], ranges = [];
+  let m;
+  while (matches.length < max && (m = re.exec(t))) {
+    matches.push(m); ranges.push([m.index, m.index + m[0].length]);
+    if (!re.global) break;
+    if (m[0].length === 0) {
+      const i = re.lastIndex, first = t.charCodeAt(i), second = t.charCodeAt(i + 1);
+      re.lastIndex += (re.unicode || re.unicodeSets) && first >= 0xd800 && first <= 0xdbff && second >= 0xdc00 && second <= 0xdfff ? 2 : 1;
+    }
+  }
+  const truncated = re.global && matches.length === max && re.exec(t) !== null;
+  const lineColumn = (index) => { const lines = t.slice(0, index).split("\n"); return [lines.length, lines.at(-1).length + 1]; };
+  const report = matches.map((match, i) => {
+    const pos = lineColumn(match.index);
+    const captures = match.slice(1).map((v, n) => "  Capture " + (n + 1) + ": " + (v ?? "undefined")).join("\n");
+    const named = match.groups ? "\n" + Object.entries(match.groups).map(([k, v]) => "  Named " + k + ": " + (v ?? "undefined")).join("\n") : "";
+    const indices = match.indices ? "\n" + match.indices.slice(1).map((range, n) => "  Capture " + (n + 1) + " indices: " + (range ? range.join("-") : "undefined")).join("\n") : "";
+    const namedIndices = match.indices?.groups ? "\n" + Object.entries(match.indices.groups).map(([k, range]) => "  Named " + k + " indices: " + (range ? range.join("-") : "undefined")).join("\n") : "";
+    return "Match " + (i + 1) + " at " + match.index + " (line " + pos[0] + ", column " + pos[1] + "), length " + match[0].length + ": " + match[0] + (captures ? "\n" + captures : "") + named + indices + namedIndices;
+  }).join("\n");
+  let out = matches.length + " match(es)" + (truncated ? " (limited)" : "") + "\n" + report;
+  if (replaceMode) out += "\n\nReplacement preview:\n" + t.replace(new RegExp(p, f), r);
+  const highlighted = ranges.reduceRight((value, [a, b]) => value.slice(0, a) + "⟦" + value.slice(a, b) + "⟧" + value.slice(b), t);
+  return { out, highlighted, count: matches.length };
+}
+
+export function regexWorkerSource() {
+  return `const runRegex = ${runRegex.toString()}; self.onmessage = ({ data }) => {
+    try { self.postMessage(runRegex(data)); }
+    catch (e) { self.postMessage({ out: e.message, highlighted: data.t, count: 0 }); }
+  };`;
+}
+
 export function Regex() {
   const [p, setP] = useState("\\d+"), [flags, setFlags] = useState("g"), [text, setText] = useState("Order 123, qty 4");
   const [preset, setPreset] = useState("Custom"), [replace, setReplace] = useState(""), [replaceMode, setReplaceMode] = useState(false);
   const [out, setOut] = useState(""), [highlighted, setHighlighted] = useState(text), [matchCount, setMatchCount] = useState(0);
-  let patternError = "", flagError = "";
-  try { new RegExp(p); } catch (e) { patternError = e.message; }
-  flagError = /^(?!.*(.).*\1)[dgimsuvy]*$/.test(flags) ? "" : "Use d g i m s u v y, each once.";
-  if (!flagError) try { new RegExp(p, flags); } catch (e) { flagError = e.message; }
+  const { patternError, flagError } = validateRegex(p, flags);
 
   // Worker execution keeps catastrophic regex patterns from freezing the page.
   useEffect(() => {
@@ -33,32 +71,20 @@ export function Regex() {
     if (text.length > MAX_REGEX_TEXT) {
       setOut(`Test text exceeds ${MAX_REGEX_TEXT.toLocaleString()} characters.`); setHighlighted(text); setMatchCount(0); return;
     }
-    const source = `self.onmessage=({data:{p,f,t,r,replaceMode,max}})=>{try{
-      const re=new RegExp(p,f),matches=[],ranges=[];let m,truncated=false;
-      while((m=re.exec(t))&&matches.length<max){matches.push(m);ranges.push([m.index,m.index+m[0].length]);if(!f.includes("g"))break;if(m[0].length===0)re.lastIndex++}
-      truncated=f.includes("g")&&!!re.exec(t);
-      const lineColumn=(index)=>{const lines=t.slice(0,index).split("\\n");return[lines.length,lines.at(-1).length+1]};
-      const report=matches.map((m,i)=>{const pos=lineColumn(m.index);
-        const captures=m.slice(1).map((v,n)=>"  Capture "+(n+1)+": "+(v??"undefined")).join("\\n");
-        const named=m.groups?"\\n"+Object.entries(m.groups).map(([k,v])=>"  Named "+k+": "+(v??"undefined")).join("\\n"):"";
-        const indices=m.indices?"\\n"+m.indices.slice(1).map((range,n)=>"  Capture "+(n+1)+" indices: "+(range?range.join("-"):"undefined")).join("\\n"):"";
-        const namedIndices=m.indices?.groups?"\\n"+Object.entries(m.indices.groups).map(([k,range])=>"  Named "+k+" indices: "+(range?range.join("-"):"undefined")).join("\\n"):"";
-        return"Match "+(i+1)+" at "+m.index+" (line "+pos[0]+", column "+pos[1]+"), length "+m[0].length+": "+m[0]+(captures?"\\n"+captures:"")+named+indices+namedIndices}).join("\\n");
-      let out=matches.length+" match(es)"+(truncated?" (limited)":"")+"\\n"+report;
-      if(replaceMode)out+="\\n\\nReplacement preview:\\n"+t.replace(new RegExp(p,f),r);
-      const highlighted=ranges.reduceRight((v,[a,b])=>v.slice(0,a)+"⟦"+v.slice(a,b)+"⟧"+v.slice(b),t);
-      self.postMessage({out,highlighted,count:matches.length});
-    }catch(e){self.postMessage({out:e.message,highlighted:t,count:0})}}`;
+    const source = regexWorkerSource();
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const worker = new Worker(url);
-    const timer = setTimeout(() => { worker.terminate(); setOut("Regex timed out. Try a simpler pattern."); }, 1500);
+    const timer = setTimeout(() => {
+      worker.terminate(); URL.revokeObjectURL(url);
+      setOut("Regex timed out. Try a simpler pattern."); setHighlighted(text); setMatchCount(0);
+    }, 1500);
     worker.onmessage = ({ data }) => {
       clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(url);
       setOut(data.out); setHighlighted(data.highlighted); setMatchCount(data.count);
     };
     worker.onerror = () => {
       clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(url);
-      setOut("Could not run this regex.");
+      setOut("Could not run this regex."); setHighlighted(text); setMatchCount(0);
     };
     worker.postMessage({ p, f: flags, t: text, r: replace, replaceMode, max: MAX_REGEX_MATCHES });
     return () => { clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(url); };
@@ -79,7 +105,7 @@ export function Regex() {
     {replaceMode && <Field label="Replacement (supports $1, $&, and named captures)" value={replace} onChange={setReplace} />}
     <p><small>Matches: {matchCount} highlighted · Text limit: {MAX_REGEX_TEXT.toLocaleString()} characters · Match limit: {MAX_REGEX_MATCHES.toLocaleString()}</small></p>
     <pre aria-label="Highlighted test text">{highlighted}</pre>
-    <div className="bar"><CopyButton label="Copy result" value={out} /><button onClick={() => { setP(""); setFlags("g"); setText(""); setReplace(""); setPreset("Custom"); }}>{icon("Clear")}Clear</button></div>
+    <div className="bar"><CopyButton label="Copy result" value={out} /><button className="action-danger" onClick={() => { setP(""); setFlags("g"); setText(""); setReplace(""); setPreset("Custom"); }}>{icon("Clear")}Clear</button></div>
     <Output text={out} />
   </>);
 }

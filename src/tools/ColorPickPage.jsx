@@ -43,8 +43,8 @@ export function ColorPick() {
       {!colors.length && <p>Click the image to add colors.</p>}
       {colors.map((c) => <div className={`swatchrow${c === added ? " color-added" : ""}${removing.includes(c) ? " color-removing" : ""}`} key={c}><i style={{ background: c }} />
         <div className="bar">{values(c).map(([name, v]) => <CopyButton key={name} label={`Copy ${name}`} value={v}>{v}</CopyButton>)}</div>
-        <button aria-label={`Remove ${c}`} onClick={() => remove([c])}><X size={16} /></button></div>)}
-      {colors.length > 0 && <><div className="bar"><CopyButton label="Copy all" value={colors.map((c) => values(c).map(([, v]) => v).join("\n")).join("\n\n")} /><button onClick={() => remove(colors)}>{icon("Clear")}Clear</button></div></>}
+        <button className="action-danger" aria-label={`Remove ${c}`} onClick={() => remove([c])}><X size={16} /></button></div>)}
+      {colors.length > 0 && <><div className="bar"><CopyButton label="Copy all" value={colors.map((c) => values(c).map(([, v]) => v).join("\n")).join("\n\n")} /><button className="action-danger" onClick={() => remove(colors)}>{icon("Clear")}Clear</button></div></>}
     </div></Side>
   </>);
 }

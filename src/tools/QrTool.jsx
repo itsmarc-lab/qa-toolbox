@@ -1,11 +1,12 @@
 import Side from "../Side.jsx";
 import CopyButton from "../CopyButton.jsx";
 import { icon } from "../icons.jsx";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Share2 } from "lucide-react";
 // QR AND DEEP LINK: builds the content for each type, then draws the QR code as SVG.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Field, Output, download, ColorPicker, GenButton, Preview, useBusy } from "../ui.jsx";
+import { Button } from "@/components/ui/button";
 
 // Fields per type: [key, label, default, dropdown options].
 const TYPES = {
@@ -61,11 +62,51 @@ function toSvg(content, { level, margin, size, dots, fg, bg }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${total} ${total}"><rect width="${total}" height="${total}" fill="${bg}"/><g fill="${fg}">${shapes}</g></svg>`;
 }
 
+export function renderQrPng(src, size) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not render the QR image.");
+        context.drawImage(img, 0, 0, size, size);
+        canvas.toBlob((blob) => blob?.type === "image/png" ? resolve(blob) : reject(new Error("Could not create PNG.")), "image/png");
+      } catch (error) { reject(error); }
+    };
+    img.onerror = () => reject(new Error("Could not render the QR image."));
+    img.src = src;
+  });
+}
+
+export function copyQrPng(blob) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    throw new Error("Image copying is unavailable. Try touching and holding the QR preview to copy it, or download the PNG. HTTPS or localhost may be required.");
+  }
+  return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+}
+
+export async function shareQrPng(blob) {
+  if (typeof navigator.share !== "function" || typeof File === "undefined") {
+    throw new Error("Sharing images is unavailable in this browser.");
+  }
+  const files = [new File([blob], "qr-code.png", { type: "image/png" })];
+  if (typeof navigator.canShare === "function" && !navigator.canShare({ files })) {
+    throw new Error("Sharing images is unavailable in this browser.");
+  }
+  try { await navigator.share({ files }); }
+  catch (error) {
+    if (error?.name !== "AbortError") throw error;
+  }
+}
+
 export function QrLink() {
   const [type, setType] = useState("Link / Deep link"), [values, setValues] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [o, setO] = useState({ level: "M", margin: "4", size: "512", dots: false, fg: "#000000", bg: "#ffffff" });
   const [error, setError] = useState("");
+  const [copyError, setCopyError] = useState(""), [qrPng, setQrPng] = useState(null), [offerShare, setOfferShare] = useState(false);
   const v = Object.fromEntries(TYPES[type].map(([k, , def]) => [k, values[type]?.[k] ?? def]));
   const content = build(type, v) || "";
   const [busy, run] = useBusy();
@@ -88,36 +129,45 @@ export function QrLink() {
   let svg = "";
   try { if (content) svg = toSvg(content, { ...o, margin: Math.min(10, Math.max(0, +o.margin || 0)), size }); } catch { /* too long */ }
   const src = svg && "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  // PNG: draw the SVG onto a canvas at the chosen size.
+  useEffect(() => {
+    let active = true;
+    setQrPng(null); setCopyError(""); setOfferShare(false);
+    if (src && !invalid) {
+      renderQrPng(src, size).then((blob) => {
+        if (active) setQrPng({ src, size, blob });
+      }).catch(() => {
+        if (active) setCopyError("Could not prepare the QR image. Try a smaller size.");
+      });
+    }
+    return () => { active = false; };
+  }, [src, size, invalid]);
+  const readyPng = qrPng?.src === src && qrPng.size === size ? qrPng.blob : null;
+  const canCopyImage = typeof navigator !== "undefined" && typeof navigator.clipboard?.write === "function" && typeof ClipboardItem !== "undefined";
+  const canShareImage = typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof File !== "undefined";
+  const showShare = canShareImage && (!canCopyImage || offerShare);
   const png = async () => {
     setError("");
     try {
-      const img = new Image();
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = () => reject(new Error("Could not render the QR image."));
-        img.src = src;
-      });
-      const c = document.createElement("canvas");
-      c.width = c.height = size;
-      c.getContext("2d").drawImage(img, 0, 0, size, size);
-      download("qr-code.png", c.toDataURL("image/png"));
+      const blob = readyPng || await renderQrPng(src, size);
+      const url = URL.createObjectURL(blob);
+      try { download("qr-code.png", url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
     } catch {
       setError("Could not render the QR image. Try a smaller size.");
     }
   };
-  // Puts the QR code itself on the clipboard. Browsers allow this on localhost and https only.
-  const copyImage = () => {
-    const blob = new Promise((done, fail) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas"); c.width = c.height = size;
-        c.getContext("2d").drawImage(img, 0, 0, size, size);
-        c.toBlob((blob) => blob ? done(blob) : fail(new Error("Could not create PNG.")), "image/png");
-      };
-      img.onerror = fail; img.src = src;
-    });
-    return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  const copyImage = async () => {
+    setCopyError("");
+    try { await copyQrPng(readyPng); }
+    catch (error) {
+      setOfferShare(true);
+      setCopyError(canShareImage ? "Could not copy the image. Use Share QR or download the PNG." : error?.name === "NotAllowedError" ? "Clipboard access was denied. Try touching and holding the QR preview to copy it, or download the PNG." : error?.message || "Could not copy the image. Download the PNG instead.");
+      throw error;
+    }
+  };
+  const shareImage = async () => {
+    setCopyError("");
+    try { await shareQrPng(readyPng); }
+    catch { setCopyError("Could not share the image. Try touching and holding the QR preview to copy it, or download the PNG."); }
   };
   return (<>
     <Field label="Content type" value={type} onChange={(next) => { setType(next); setShowPassword(false); }} options={Object.keys(TYPES)} />
@@ -137,9 +187,15 @@ export function QrLink() {
     <label><input type="checkbox" checked={o.dots} onChange={() => setO({ ...o, dots: !o.dots })} /> Round dots</label>
     <p>Keep a dark code on a light background, and test-scan before use.</p>
     <Preview dep={svg}>{svg ? <img src={src} alt="QR code preview" /> : <p role="status">{content ? "Too long for a QR code." : "Fill in the fields to see the code."}</p>}</Preview>
-    <Output text={content} copyLabel="Copy link or text" />
-    <Side><div className="bar center"><CopyButton className="primary" label="Copy QR image" action={copyImage} disabled={!svg || invalid} /></div></Side>
-    <div className="bar"><GenButton label="Download PNG" busy={busy} disabled={!svg || invalid} onClick={() => run(png)} /><button disabled={!svg || invalid} onClick={() => download("qr-code.svg", src)}>{icon("Download SVG")}Download SVG</button></div>
+    <Output text={content} copyLabel="Copy link or text" copyText="Copy text">
+      {showShare
+        ? <Button type="button" variant="outline" size="sm" className="copy" onClick={shareImage} disabled={!svg || !!invalid || !readyPng}><Share2 size={16} aria-hidden="true" />Share QR</Button>
+        : <CopyButton label="Copy QR image" action={copyImage} disabled={!svg || !!invalid || !readyPng}>Copy QR</CopyButton>}
+    </Output>
+    {(copyError || (svg && !invalid && !readyPng)) && <Side><div>
+      {svg && !invalid && !readyPng && !copyError && <p className="qr-copy-error" role="status">Preparing QR image...</p>}
+      {copyError && <p className="error qr-copy-error" role="alert">{copyError}</p>}</div></Side>}
+    <div className="bar"><GenButton className="action-download" label="Download PNG" busy={busy} disabled={!svg || invalid} onClick={() => run(png)} /><button className="action-download" disabled={!svg || invalid} onClick={() => download("qr-code.svg", src)}>{icon("Download SVG")}Download SVG</button></div>
     {error && <p role="alert" className="error">{error}</p>}
   </>);
 }

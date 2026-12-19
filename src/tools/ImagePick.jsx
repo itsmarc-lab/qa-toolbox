@@ -1,5 +1,5 @@
 // Upload, drop or paste an image, then click it to pick colors. Used by two pages.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { FilePicker } from "../ui.jsx";
 import { icon } from "../icons.jsx";
@@ -64,12 +64,6 @@ export default function ImagePick({ onPick, keep }) {
       if (id === request.current) setError("That file is not a readable image.");
     }
   };
-  // Ctrl + V pastes an image from the clipboard.
-  useEffect(() => {
-    const paste = (e) => { const f = [...e.clipboardData.files].find(validImageFile); if (f) load(f); };
-    addEventListener("paste", paste);
-    return () => removeEventListener("paste", paste);
-  }, []);
   // Converts the pointer position to the pixel in the full image.
   const point = (e) => { const c = canvas.current, r = c.getBoundingClientRect(); return [Math.floor(((e.clientX - r.left) / r.width) * c.width), Math.floor(((e.clientY - r.top) / r.height) * c.height)]; };
   const at = ([x, y]) => toHex(canvas.current.getContext("2d").getImageData(x, y, 1, 1).data);
@@ -136,10 +130,10 @@ export default function ImagePick({ onPick, keep }) {
   const system = async () => { try { onPick((await new window.EyeDropper().open()).sRGBHex.toUpperCase()); } catch { /* cancelled */ } };
   return (<div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(f); }}>
     {/* Display the accepted formats and size limit directly under the upload action. */}
-    <FilePicker label="Add an image" hint="Click, drag and drop, or paste with Ctrl + V" accept={IMAGE_ACCEPT} meta="JPG, PNG, GIF, or WEBP · Max 10 MB" onFile={load} />
+    <FilePicker label="Add an image" hint="Click, drag and drop, or paste an image" accept={IMAGE_ACCEPT} meta="JPG, PNG, GIF, or WEBP · Max 10 MB" onFile={load} pasteImages />
     {error && <p role="alert" className="error">{error}</p>}
     <div className="markwrap image-viewport" hidden={!loaded}>
-      <button type="button" className="remove-image" aria-label="Remove current image" onClick={removeImage}><X size={16} aria-hidden="true" /></button>
+      <button type="button" className="remove-image action-danger" aria-label="Remove current image" onClick={removeImage}><X size={16} aria-hidden="true" /></button>
       {/* The stage is zoomed and panned inside its fixed viewport. */}
       <div className={`image-stage${panning ? " panning" : ""}`} style={{ "--zoom": zoom, "--pan-x": `${offset.x}px`, "--pan-y": `${offset.y}px` }}>
         <canvas ref={canvas} className="pickcanvas" aria-label="Image to pick colors from" onPointerMove={move} onPointerLeave={() => setCursor(null)} onPointerDown={startPan} onPointerMoveCapture={drag} onPointerUp={stopPan} onPointerCancel={cancelPan} onClick={tap} />

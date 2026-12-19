@@ -57,6 +57,9 @@ export default function BugReportForm() {
         method: "POST",
         headers: { Accept: "application/json" },
         body: new FormData(form),
+      }).catch((error) => {
+        if (error instanceof TypeError) throw new Error("Check your internet connection and try again.");
+        throw error;
       });
       if (!response.ok) throw new Error(`Formspree returned ${response.status}.`);
       form.reset();

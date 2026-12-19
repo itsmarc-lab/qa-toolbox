@@ -34,8 +34,10 @@ export function Field({ label, value, onChange, area, options, error, ...rest })
 }
 
 // Result box with a copy button. aria-live lets screen readers announce changes.
-export function Output({ text, copyLabel }) {
-  return (<Side><div>{text && <p className="caption">Preview</p>}<pre tabIndex="0">{text}</pre>{text && <CopyButton value={text} label={copyLabel} />}</div></Side>);
+export function Output({ text, copyLabel, copyText, children, className }) {
+  const copy = text && <CopyButton value={text} label={copyLabel}>{copyText}</CopyButton>;
+  return (<Side><div className={className}>{text && <p className="caption">Preview</p>}<pre tabIndex="0">{text}</pre>
+    {children ? <div className="bar center">{copy}{children}</div> : copy}</div></Side>);
 }
 
 // Save a link target (data: or blob: URL) as a file.
@@ -58,8 +60,8 @@ export function useBusy() {
   };
   return [busy, run];
 }
-export function GenButton({ busy, label, disabled, onClick }) {
-  return <Button size="sm" className="primary" disabled={disabled || busy} aria-busy={busy} onClick={onClick}>
+export function GenButton({ busy, label, disabled, onClick, className = "" }) {
+  return <Button size="sm" className={`primary ${className}`} disabled={disabled || busy} aria-busy={busy} onClick={onClick}>
     {busy ? <LoaderCircle size={16} className="spinner" aria-hidden="true" /> : icon(label)}{label}</Button>;
 }
 
@@ -72,14 +74,58 @@ export function Preview({ dep, children }) {
 }
 
 // Drop zone style file picker. The real input covers it, so click and drag both work.
-export function FilePicker({ label, hint, accept, onFile, meta, error }) {
+export function handleImagePaste(event, onImages) {
+  const target = event.target;
+  if (event.defaultPrevented || target?.isContentEditable || target?.closest?.('[contenteditable]:not([contenteditable="false"])')) return;
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  if (target?.closest?.('textarea, select, input:not([type="file"]), [role="textbox"]') && clipboard.getData?.("text/plain")) return;
+  let images = Array.from(clipboard.files || []).filter((file) => file.type.startsWith("image/"));
+  if (!images.length) {
+    images = Array.from(clipboard.items || [])
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile()).filter(Boolean);
+  }
+  if (!images.length) return;
+  event.preventDefault();
+  onImages(images);
+}
+
+export function useImagePaste(onImages) {
+  useEffect(() => {
+    if (!onImages) return;
+    const paste = (event) => handleImagePaste(event, onImages);
+    addEventListener("paste", paste);
+    return () => removeEventListener("paste", paste);
+  }, [onImages]);
+}
+
+export function handleFileDragOver(event) {
+  if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+}
+
+export function handleFileDrop(event, onFiles) {
+  const files = Array.from(event.dataTransfer.files);
+  if (!files.length) return;
+  event.preventDefault(); event.stopPropagation(); onFiles(files);
+}
+
+export function handleFileSelection(event, onFiles) {
+  const files = Array.from(event.target.files);
+  event.target.value = "";
+  if (files.length) onFiles(files);
+}
+
+export function FilePicker({ label, hint, accept, onFile, meta, error, pasteImages = false }) {
   const [name, setName] = useState("");
-  return (<label className="drop"><Upload aria-hidden="true" /><strong>{label}</strong><small>{name || hint}</small>
+  const select = (file) => { if (file) { setName(file.name); onFile(file); } };
+  useImagePaste(pasteImages ? (files) => select(files[0]) : null);
+  return (<label className="drop" onDragOver={handleFileDragOver} onDrop={(e) => handleFileDrop(e, (files) => select(files[0]))}><Upload aria-hidden="true" /><strong>{label}</strong><small>{name || hint}</small>
     {/* Optional upload rules are shown as a secondary line under the drop hint. */}
     {meta && <small className="upload-meta">{meta}</small>}
     {/* Show validation feedback directly below the upload action. */}
     {error && <small className="upload-error" role="alert">{error}</small>}
-    <input type="file" accept={accept} onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { setName(f.name); onFile(f); } }} /></label>);
+    <input type="file" accept={accept} onChange={(e) => handleFileSelection(e, (files) => select(files[0]))} /></label>);
 }
 
 // HEX field with eyedropper and square swatches.

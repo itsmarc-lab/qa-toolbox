@@ -1,7 +1,6 @@
 // IMAGE GENERATOR: banner-style placeholder with icon, title, description and resolution.
 import { useEffect, useRef, useState } from "react";
 import { ShoppingCart, ShoppingBag, Package, Tag, Gift, Truck, Store, CreditCard, User, Heart, Star, BadgePercent, LayoutGrid } from "lucide-react";
-import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import { ColorPicker, Field, download, GenButton, Preview, useBusy } from "../ui.jsx";
 
 // How many of each unit make one inch. Pixels do not use DPI.
@@ -118,8 +117,11 @@ function toBmp(c) {
 }
 
 // GIF is limited to 256 colors.
-function toGif(c) {
+export async function toGif(c) {
   const { width: w, height: h } = c, { data } = c.getContext("2d").getImageData(0, 0, w, h);
+  // GIF encoding is loaded only when selected; other formats use browser canvas APIs.
+  const module = await import("gifenc");
+  const { GIFEncoder, quantize, applyPalette } = module.default ?? module;
   const palette = quantize(data, 256), gif = GIFEncoder();
   gif.writeFrame(applyPalette(data, palette), w, h, { palette });
   gif.finish();
@@ -167,7 +169,7 @@ export function ImageGen() {
     };
     try {
       if (type === "BMP") send(toBmp(ref.current));
-      else if (type === "GIF") send(toGif(ref.current));
+      else if (type === "GIF") send(await toGif(ref.current));
       else await new Promise((resolve) => ref.current.toBlob((blob) => { send(blob); resolve(); }, `image/${type === "JPG" ? "jpeg" : type.toLowerCase()}`, 0.92));
     } catch { setError("Export failed. Try a smaller size."); }
   };
@@ -195,6 +197,6 @@ export function ImageGen() {
       <Field label="Size unit" value={sizeUnit} onChange={setSizeUnit} options={["KB", "MB"]} /></div>
     <Preview dep={[w, h, bg, bg2, fill, angle, title, desc, showSize, iconName].join("|")}><canvas ref={ref} role="img" aria-label={`Preview: ${title}`} /></Preview>
     {error && <p role="alert">{error}</p>}
-    <GenButton label="Download" busy={busy} disabled={!valid} onClick={() => run(save)} />
+    <GenButton className="action-download" label="Download" busy={busy} disabled={!valid} onClick={() => run(save)} />
   </>);
 }

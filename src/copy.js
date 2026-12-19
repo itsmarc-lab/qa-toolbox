@@ -14,6 +14,9 @@ export async function copyText(text, html) {
   document.removeEventListener("copy", set); box.remove(); before?.focus?.({ preventScroll: true });
   if (ok && filled) return;
   if (!navigator.clipboard) throw Error("Copy failed");
-  if (html && window.ClipboardItem) return navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+  if (html) {
+    if (typeof navigator.clipboard.write !== "function" || typeof ClipboardItem === "undefined") throw Error("Rich-text copying is unavailable in this browser.");
+    return navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+  }
   return navigator.clipboard.writeText(text);
 }

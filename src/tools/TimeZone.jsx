@@ -1,7 +1,8 @@
 // TIME ZONE CONVERTER: pick a base zone and compare it with a region. Rules come from the browser.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Info } from "lucide-react";
-import { Field, Output, useStored } from "../ui.jsx";
+import { Field, useStored } from "../ui.jsx";
+import CopyButton from "../CopyButton.jsx";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 
 const NAMES = Object.fromEntries("AL:Alabama,AK:Alaska,AZ:Arizona,AR:Arkansas,CA:California,CO:Colorado,CT:Connecticut,DE:Delaware,DC:District of Columbia,FL:Florida,GA:Georgia,HI:Hawaii,ID:Idaho,IL:Illinois,IN:Indiana,IA:Iowa,KS:Kansas,KY:Kentucky,LA:Louisiana,ME:Maine,MD:Maryland,MA:Massachusetts,MI:Michigan,MN:Minnesota,MS:Mississippi,MO:Missouri,MT:Montana,NE:Nebraska,NV:Nevada,NH:New Hampshire,NJ:New Jersey,NM:New Mexico,NY:New York,NC:North Carolina,ND:North Dakota,OH:Ohio,OK:Oklahoma,OR:Oregon,PA:Pennsylvania,RI:Rhode Island,SC:South Carolina,SD:South Dakota,TN:Tennessee,TX:Texas,UT:Utah,VT:Vermont,VA:Virginia,WA:Washington,WV:West Virginia,WI:Wisconsin,WY:Wyoming".split(",").map((p) => p.split(":")));
@@ -28,37 +29,58 @@ const validZone = (value) => {
 const validRegion = (value) => typeof value === "string" && value in REGIONS;
 const validClock = (value) => value === "12-hour" || value === "24-hour";
 
-// The clock reading in a zone, as a number that can be subtracted.
-function wall(date, zone) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(date).map((x) => [x.type, +x.value]));
+export function createZoneFormatters(zone, clock) {
+  return {
+    wall: new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }),
+    offset: new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }),
+    display: new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: clock === "24-hour" ? "h23" : "h12", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }),
+  };
+}
+
+// Treat wall-clock parts as UTC only for comparing local dates and offsets.
+export function wall(date, formats) {
+  const p = Object.fromEntries(formats.wall.formatToParts(date).map((x) => [x.type, +x.value]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 // Turns a date and time typed for the base zone into a real moment (two passes handle DST).
-function fromWall(value, zone) {
+export function fromWall(value, formats) {
   const guess = Date.parse(value + "Z");
   let time = guess;
-  for (let i = 0; i < 2; i++) time = guess - (wall(new Date(time), zone) - Math.floor(time / 1000) * 1000);
+  for (let i = 0; i < 2; i++) time = guess - (wall(new Date(time), formats) - Math.floor(time / 1000) * 1000);
   return new Date(time);
 }
-function compare(date, base, zone) {
-  const a = wall(date, base), b = wall(date, zone), hours = (b - a) / 36e5, days = Math.floor(b / 864e5) - Math.floor(a / 864e5);
+export function compare(date, baseWall, formats) {
+  const a = baseWall, b = wall(date, formats), hours = (b - a) / 36e5, days = Math.floor(b / 864e5) - Math.floor(a / 864e5);
   return { hours: hours ? `${Math.abs(hours)} hours ${hours > 0 ? "ahead" : "behind"}` : "Same time", days: days ? `${Math.abs(days)} day ${days > 0 ? "ahead" : "behind"}` : "Same day" };
+}
+export function offset(date, formats) {
+  return formats.offset.formatToParts(date).find((part) => part.type === "timeZoneName").value.replace(/^GMT/, "UTC");
 }
 
 export function TimeZone() {
-  const [base, setBase] = useStored("qa-tz-base", device(), validZone), [region, setRegion] = useStored("qa-tz-region", "United States", validRegion), [clock, setClock] = useStored("qa-tz-clock", "12-hour", validClock);
+  const defaultZone = useMemo(device, []);
+  const [base, setBase] = useStored("qa-tz-base", defaultZone, validZone), [region, setRegion] = useStored("qa-tz-region", "United States", validRegion), [clock, setClock] = useStored("qa-tz-clock", "12-hour", validClock);
   const [picked, setPicked] = useState(null), [query, setQuery] = useState(""), [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(t); }, []);
-  const show = (date, zone) => new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: clock === "24-hour" ? "h23" : "h12", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(date);
-  const typed = picked && fromWall(picked.value.length === 16 ? picked.value + ":00" : picked.value, base);
+  const zones = REGIONS[region];
+  // Formatter construction is expensive; reuse it between the twice-per-second clock updates.
+  const formatters = useMemo(() => new Map([...new Set([base, ...zones.map(([zone]) => zone)])]
+    .map((zone) => [zone, createZoneFormatters(zone, clock)])), [base, zones, clock]);
+  const baseFormats = formatters.get(base);
+  const typed = picked && fromWall(picked.value.length === 16 ? picked.value + ":00" : picked.value, baseFormats);
   const date = picked ? new Date(typed.getTime() + Date.now() - picked.at) : new Date();
   const ok = !Number.isNaN(date.getTime());
-  const input = ok ? new Date(wall(date, base)).toISOString().slice(0, 19) : "";
-  const zones = REGIONS[region], q = query.trim().toLowerCase();
+  const baseWall = ok ? wall(date, baseFormats) : NaN;
+  const input = ok ? new Date(baseWall).toISOString().slice(0, 19) : "";
+  const q = query.trim().toLowerCase();
   const placeOptions = [...new Set(zones.flatMap(([, , places]) => places))];
   // Matches a place by name, or a US state by its two-letter code.
   const matches = (place) => q.length === 2 ? place.toLowerCase().includes(`(${q})`) : q.length > 2 && place.toLowerCase().includes(q);
-  const found = zones.filter(([, , places]) => places.some(matches));
+  const zoneData = ok ? zones.map(([zone, name, places]) => {
+    const formats = formatters.get(zone);
+    return { zone, name, places, hit: places.some(matches), time: formats.display.format(date), offset: offset(date, formats), comparison: compare(date, baseWall, formats) };
+  }) : [];
+  const found = zoneData.filter(({ hit }) => hit);
   useEffect(() => { if (q) document.querySelector(".zones .hit")?.scrollIntoView({ block: "nearest" }); }, [q]);
   return (<>
     <div className="two">
@@ -67,9 +89,10 @@ export function TimeZone() {
       <Field label="Clock format" value={clock} onChange={setClock} options={["12-hour", "24-hour"]} />
     </div>
     <Field label="Base date and time" type="datetime-local" step="1" value={input} error={ok ? "" : "Enter a date and time."} onChange={(v) => v && setPicked({ value: v, at: Date.now() })} />
+    <p className="timezone-clock-note">{picked ? "The selected date and time continue advancing." : "Live time updates automatically."}</p>
     <div className="bar"><button aria-pressed={!picked} onClick={() => setPicked(null)}>{picked ? "Back to now" : "● Live"}</button></div>
     {ok && <>
-      <div className="timezone-live"><span>Base time</span><strong>{show(date, base)}</strong></div>
+      <div className="timezone-live"><span>Base time</span><strong>{baseFormats.display.format(date)}</strong><small>{base} · {offset(date, baseFormats)}</small></div>
       <label className="field timezone-search">
         <span>Find a state, province or country</span>
         <Combobox
@@ -88,13 +111,14 @@ export function TimeZone() {
         </Combobox>
       </label>
       <datalist id="timezone-place-options">{placeOptions.map((place) => <option key={place} value={place} />)}</datalist>
-      {q.length > 1 && <p role="status">{found.length ? found.map(([z, n]) => `${n}: ${show(date, z)}`).join(" | ") : "Not found in this region."}</p>}
-      <div className="zones timezone-zones">{zones.map(([zone, name, places]) => { const c = compare(date, base, zone); return (
-        <article key={zone} className={places.some(matches) ? "hit" : ""}><strong>{name}</strong><b>{show(date, zone)}</b>
-          <div className="bar"><span className="badge">{c.hours}</span><span className="badge">{c.days}</span></div>
-          <div className="states">{places.map((p) => <span key={p} className={"state" + (matches(p) ? " hit" : "")}>{p}</span>)}</div></article>); })}</div>
+      {q.length > 1 && <p role="status">{found.length ? found.map(({ name, time }) => `${name}: ${time}`).join(" | ") : "Not found in this region."}</p>}
+      <div className="timezone-actions"><h3>Comparison times</h3><CopyButton label="Copy all" value={[`Base (${base}): ${baseFormats.display.format(date)}`, ...zoneData.map(({ name, time }) => `${name}: ${time}`)].join("\n")} /></div>
+      <div className="zones timezone-zones">{zoneData.map(({ zone, name, places, hit, time, offset: zoneOffset, comparison }) => (
+        <article key={zone} className={hit ? "hit" : ""}><div className="timezone-zone-heading"><div className="timezone-zone-name"><strong>{name}</strong>{hit && <span className="timezone-match">Match</span>}</div><span className="badge">{zoneOffset}</span></div>
+          <div className="timezone-time"><b>{time}</b><CopyButton label={`Copy ${name} time`} value={time}>Copy</CopyButton></div>
+          <div className="bar"><span className="badge">{comparison.hours}</span><span className="badge">{comparison.days}</span></div>
+          <div className="states">{places.map((p) => <span key={p} className={"state" + (matches(p) ? " hit" : "")}>{p}</span>)}</div></article>))}</div>
       <p className="timezone-note"><Info size={16} aria-hidden="true" /><span><strong>* Split time zone:</strong> Some places use different offsets by region. Time-zone rules come from your browser, so keep it updated for the latest daylight-saving changes.</span></p>
-      <div className="timezone-preview"><Output text={[`Base (${base}): ${show(date, base)}`, ...zones.map(([z, n]) => `${n}: ${show(date, z)}`)].join("\n")} /></div>
     </>}
   </>);
 }

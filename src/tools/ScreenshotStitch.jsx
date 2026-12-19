@@ -1,12 +1,29 @@
 // Screenshot stitcher: upload multiple images, reorder them, annotate, and export one comparison image.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, PenLine, Square, Trash2, Type, Undo2, X } from "lucide-react";
-import { Field, download } from "../ui.jsx";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Download, PenLine, Square, Trash2, Type, Undo2, X } from "lucide-react";
+import { Field, download, handleFileDragOver, handleFileDrop, handleFileSelection, useImagePaste } from "../ui.jsx";
 
 const MAX_FILE_SIZE = 20 * 1048576;
 const MAX_EXPORT_DIMENSION = 4096;
 const LABEL_HEIGHT = 64;
+const EXPORT_FORMATS = {
+  PNG: { type: "image/png", extension: "png" },
+  JPG: { type: "image/jpeg", extension: "jpg" },
+  WEBP: { type: "image/webp", extension: "webp" },
+};
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+
+export function encodeComparison(canvas, format) {
+  const selected = Object.hasOwn(EXPORT_FORMATS, format) ? EXPORT_FORMATS[format] : null;
+  if (!selected) return Promise.reject(new Error("Choose a supported export format."));
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error(`Could not create ${format}.`));
+      else if (blob.type !== selected.type) reject(new Error(`${format} export is not supported by this browser.`));
+      else resolve(blob);
+    }, selected.type, 0.92);
+  });
+}
 
 // Draw a single annotation in source-image coordinates.
 function drawAnnotation(ctx, annotation) {
@@ -133,16 +150,18 @@ export default function ScreenshotStitch() {
   const [layout, setLayout] = useState("Side by side"), [labelPosition, setLabelPosition] = useState("Above");
   const [gap, setGap] = useState("24"), [padding, setPadding] = useState("24"), [background, setBackground] = useState("#f3f5f9");
   const [tool, setTool] = useState("rect"), [color, setColor] = useState("#ef4444"), [width, setWidth] = useState("5"), [text, setText] = useState("Difference");
+  const [format, setFormat] = useState("PNG");
   const [error, setError] = useState(""), [exporting, setExporting] = useState(false), [draggedId, setDraggedId] = useState(null);
   const [draft, setDraft] = useState(null);
   const editor = useRef(null), preview = useRef(null), drawing = useRef(false), draftRef = useRef(null), uploadRequest = useRef(0);
+  const uploadQueue = useRef(Promise.resolve()), imageCount = useRef(0);
   const urls = useRef([]), selected = images.find((item) => item.id === selectedId);
   const gapValue = Number.isFinite(+gap) && +gap >= 0 ? +gap : 0;
   const paddingValue = Number.isFinite(+padding) && +padding >= 0 ? +padding : 0;
   const gapError = gap.trim() !== "" && Number.isFinite(+gap) && +gap >= 0 ? "" : "Enter 0 or more.";
   const paddingError = padding.trim() !== "" && Number.isFinite(+padding) && +padding >= 0 ? "" : "Enter 0 or more.";
 
-  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  useEffect(() => () => { ++uploadRequest.current; urls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
   useEffect(() => {
     const canvas = preview.current;
     if (!canvas) return;
@@ -168,35 +187,42 @@ export default function ScreenshotStitch() {
     const url = URL.createObjectURL(file), image = new Image();
     try {
       await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
-    } catch (e) {
+    } catch {
       URL.revokeObjectURL(url);
-      throw e;
+      throw new Error(`${file.name || "Image"} could not be decoded.`);
     }
     urls.current.push(url);
     return { id: newId(), name: file.name, url, element: image, label: `Build ${String.fromCharCode(65 + labelIndex)}`, annotations: [] };
   };
 
-  const upload = async (files) => {
-    const id = ++uploadRequest.current;
+  const upload = (files) => {
+    const batch = Array.from(files), id = uploadRequest.current;
     setError("");
-    const loaded = [];
-    for (const file of [...files]) {
-      try { loaded.push(await loadFile(file, images.length + loaded.length)); } catch (e) { setError(e.message); }
-    }
-    if (id !== uploadRequest.current) {
-      loaded.forEach((item) => URL.revokeObjectURL(item.url));
-      return;
-    }
-    if (loaded.length) {
-      setImages((old) => [...old, ...loaded]);
-      setSelectedId(loaded[0].id);
-    }
+    uploadQueue.current = uploadQueue.current.then(async () => {
+      if (id !== uploadRequest.current) return;
+      const loaded = [], errors = [];
+      for (const file of batch) {
+        try { loaded.push(await loadFile(file, imageCount.current + loaded.length)); }
+        catch (e) { errors.push(e.message); }
+      }
+      if (id !== uploadRequest.current) {
+        loaded.forEach((item) => URL.revokeObjectURL(item.url));
+        return;
+      }
+      setError(errors.join(" "));
+      if (loaded.length) {
+        imageCount.current += loaded.length;
+        setImages((old) => [...old, ...loaded]);
+        setSelectedId(loaded[0].id);
+      }
+    }).catch((e) => { if (id === uploadRequest.current) setError(`Could not load images: ${e.message}`); });
   };
+  useImagePaste(upload);
 
   const updateSelected = (patch) => setImages((old) => old.map((item) => item.id === selectedId ? { ...item, ...patch } : item));
   const remove = (id) => {
     const item = images.find((image) => image.id === id);
-    if (item) URL.revokeObjectURL(item.url);
+    if (item) { URL.revokeObjectURL(item.url); imageCount.current--; }
     setImages((old) => old.filter((image) => image.id !== id));
     if (selectedId === id) setSelectedId(images.find((image) => image.id !== id)?.id || "");
   };
@@ -240,19 +266,22 @@ export default function ScreenshotStitch() {
   };
   const undo = () => selected && updateSelected({ annotations: selected.annotations.slice(0, -1) });
 
-  const exportPng = async () => {
+  const exportImage = async () => {
     setError(""); setExporting(true);
     try {
       if (gapError || paddingError) throw new Error("Gap and padding must be 0 or more.");
       const output = composeCanvas(images, layout, gapValue, paddingValue, background, labelPosition, MAX_EXPORT_DIMENSION);
       if (!output) throw new Error("Add at least one screenshot.");
-      const blob = await new Promise((resolve, reject) => output.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create PNG.")), "image/png"));
-      const url = URL.createObjectURL(blob); download("screenshot-comparison.png", url); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const blob = await encodeComparison(output, format);
+      const url = URL.createObjectURL(blob); download(`screenshot-comparison.${EXPORT_FORMATS[format].extension}`, url); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { setError(e.message); } finally { setExporting(false); }
   };
 
   return (<>
-    <label className="drop screenshot-upload"><input type="file" accept="image/*" multiple onChange={(e) => { upload(e.target.files); e.target.value = ""; }} /><strong>Upload screenshots</strong><small>Choose multiple images, up to 20 MB each</small></label>
+    <label className="drop screenshot-upload" onDragOver={handleFileDragOver} onDrop={(e) => handleFileDrop(e, upload)}>
+      <input type="file" accept="image/*" multiple onChange={(e) => handleFileSelection(e, upload)} />
+      <strong>Upload screenshots</strong><small>Choose, drop, or paste images, up to 20 MB each</small>
+    </label>
     {error && <p role="alert" className="error">{error}</p>}
     {!!images.length && <>
       <div className="bar screenshot-layout">
@@ -269,27 +298,36 @@ export default function ScreenshotStitch() {
           <div className="bar">
             <button type="button" aria-label={`Move ${item.label} left`} disabled={index === 0} onClick={() => moveBy(item.id, -1)}><ArrowLeft size={16} /></button>
             <button type="button" aria-label={`Move ${item.label} right`} disabled={index === images.length - 1} onClick={() => moveBy(item.id, 1)}><ArrowRight size={16} /></button>
-            <button type="button" aria-label={`Remove ${item.label}`} onClick={() => remove(item.id)}><Trash2 size={16} /></button>
+            <button type="button" className="action-danger" aria-label={`Remove ${item.label}`} onClick={() => remove(item.id)}><Trash2 size={16} /></button>
           </div>
         </div>)}
       </div>
       {selected && <section className="screenshot-editor">
         <h3>Annotate {selected.label || selected.name}</h3>
-        <div className="bar screenshot-tools">
-          <button type="button" aria-label="Rectangle highlight" aria-pressed={tool === "rect"} onClick={() => setTool("rect")}><Square size={16} />Highlight</button>
-          <button type="button" aria-label="Arrow" aria-pressed={tool === "arrow"} onClick={() => setTool("arrow")}><ArrowUpRight size={16} />Arrow</button>
-          <button type="button" aria-label="Pen" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine size={16} />Pen</button>
-          <button type="button" aria-label="Text" aria-pressed={tool === "text"} onClick={() => setTool("text")}><Type size={16} />Text</button>
-          <label className="field"><span>Color</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
-          <Field label="Line width" type="number" min="1" max="20" value={width} onChange={setWidth} />
+        <div className="screenshot-tools">
+          <div className="screenshot-tool-buttons">
+            <button type="button" aria-label="Rectangle highlight" aria-pressed={tool === "rect"} onClick={() => setTool("rect")}><Square size={16} />Highlight</button>
+            <button type="button" aria-label="Arrow" aria-pressed={tool === "arrow"} onClick={() => setTool("arrow")}><ArrowUpRight size={16} />Arrow</button>
+            <button type="button" aria-label="Pen" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}><PenLine size={16} />Pen</button>
+            <button type="button" aria-label="Text" aria-pressed={tool === "text"} onClick={() => setTool("text")}><Type size={16} />Text</button>
+          </div>
+          <div className="screenshot-tool-settings">
+            <label className="field"><span>Color</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+            <Field label="Line width" type="number" min="1" max="20" value={width} onChange={setWidth} />
+          </div>
           {tool === "text" && <Field label="Text" value={text} onChange={setText} />}
-          <button type="button" disabled={!selected.annotations.length} onClick={undo}><Undo2 size={16} />Undo</button>
-          <button type="button" disabled={!selected.annotations.length} onClick={() => updateSelected({ annotations: [] })}><X size={16} />Clear marks</button>
+          <div className="screenshot-tool-actions">
+            <button type="button" disabled={!selected.annotations.length} onClick={undo}><Undo2 size={16} />Undo</button>
+            <button type="button" className="action-danger" disabled={!selected.annotations.length} onClick={() => updateSelected({ annotations: [] })}><X size={16} />Clear marks</button>
+          </div>
         </div>
         <div className="screenshot-canvas-wrap"><canvas ref={editor} onPointerDown={start} onPointerMove={drag} onPointerUp={finish} onPointerCancel={finish} /></div>
       </section>}
       <section className="screenshot-preview"><h3>Comparison preview</h3><canvas ref={preview} /></section>
-      <button className="primary" type="button" disabled={exporting} onClick={exportPng}>{exporting ? "Exporting..." : "Download comparison PNG"}</button>
+      <div className="screenshot-export">
+        <Field label="Export format" value={format} onChange={setFormat} options={Object.keys(EXPORT_FORMATS)} />
+        <button className="action-download" type="button" disabled={exporting} onClick={exportImage}><Download size={16} aria-hidden="true" />{exporting ? "Exporting..." : "Download"}</button>
+      </div>
     </>}
   </>);
 }

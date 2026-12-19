@@ -74,7 +74,7 @@ export function FileCheck() {
   return (<>
     <Field label="Size limit (MB), set before choosing" type="number" min="0" step="0.1" value={max} onChange={setMax} error={+max > 0 ? "" : "Enter a size above 0."} />
     <Field label="Expected type" value={expected} onChange={setExpected} options={TYPES} />
-    <FilePicker label="Choose a file" hint="Click or drag a file here" onFile={check} />
+    <FilePicker label="Choose a file" hint="Click or drag a file here, or paste an image" onFile={check} pasteImages />
     <Output text={out} />
   </>);
 }

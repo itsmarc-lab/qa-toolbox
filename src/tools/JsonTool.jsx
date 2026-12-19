@@ -57,9 +57,9 @@ export function Json() {
     <div className="bar">{Object.keys(RUN).map((name) => <button key={name} aria-pressed={action === name} onClick={() => setAction(name)}>{icon(name)}{name}</button>)}</div>
     <div className="bar">
       <CopyButton label="Copy result" value={out} disabled={!out} />
-      <button disabled={!out} onClick={save}>{icon("Export .json")}Export .json</button>
+      <button className="action-download" disabled={!out} onClick={save}>{icon("Export .json")}Export .json</button>
       <button onClick={() => change(SAMPLE)}>{icon("Sample")}Sample</button>
-      <button onClick={() => change("")}>{icon("Clear")}Clear</button>
+      <button className="action-danger" onClick={() => change("")}>{icon("Clear")}Clear</button>
     </div>
     {needsString && <p role="alert">Unescape needs a quoted JSON string.</p>}
     <Output text={out} />

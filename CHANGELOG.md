@@ -4,17 +4,20 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the version numbers follow
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
-## [1.0.0] - 2026-12-18
+## [1.0.0]
 
-First official release.
+Initial release.
 
 ### Added
-- 17 browser-based software-testing tools with search, pinned favorites, grid/list views, and keyboard shortcuts.
-- Data Generator, Image Generator, Screenshot Stitcher, Image Color Picker, Time Zone Converter, and Browser Info.
-- Color Contrast, JSON Formatter, Bug Report, QR and Deep Link, Text Compare, and File Validator.
-- Timestamp, Regex Tester, Encoder/Decoder, Test Checklist, and Price Calculator.
-- Multiple screenshot upload, reorder, editable labels, annotations, layouts, and PNG export.
-- Responsive mobile and desktop layouts with local persistence and accessibility settings.
-- shadcn/ui design-system primitives, Tailwind CSS 4, dark/light themes, and accent palettes.
-- Browser-only processing, local file handling, copy/download actions, and Formspree bug reporting.
-- Initial release documentation, privacy/terms content, version badges, and build configuration.
+- 17 browser-based testing tools, searchable in grid or list view, with pinned favorites and keyboard shortcuts.
+- Screenshot Stitcher with multiple image uploads, drag-and-drop or paste, reordering, labels, annotations, three layouts, and PNG/JPG/WEBP export.
+- Image Generator with custom dimensions, colors, icons, text, optional exact file size, and PNG/JPG/WEBP/GIF/BMP export.
+- Image Color Picker and Color Contrast with image sampling, plus a File Validator that accepts pasted images.
+- Data Generator with decimal/float and password examples; Time Zone Converter with regional comparisons and live selected times; and Browser Info.
+- Rich-text Bug Report with a saved draft, formatted copy, preview, and Markdown export. Formatting retained after pasting depends on the destination.
+- QR and Deep Link, Test Checklist, Text Compare, Timestamp, Regex Tester, Encoder / Decoder, JSON Formatter, and Price Calculator.
+- Optional offline saving and installation, a browser connection-status indicator, and update handling for saved files.
+- Responsive layouts, tool help, light/dark themes, accent palettes, accessibility settings, and locally saved preferences.
+- Copy, share, download, and export actions where supported, plus an optional Formspree bug-report form.
+- Reused time-zone formatters, reduced text-comparison memory use, streamlined Base32 conversion, and loaded GIF encoding on demand.
+- Added bounded regex execution and input validation, image size and format checks, and automated regression tests.

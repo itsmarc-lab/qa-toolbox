@@ -11,7 +11,7 @@ export const LEGAL = {
     ["Information processed", "Text, files, settings, and test values are processed locally in your browser. QA Toolbox does not upload tool inputs to its own server."],
     ["Information saved on your device", "Your browser may retain theme and accessibility settings, pinned tools, home view, time-zone choices, picked colors, checklist items, and the bug-report draft. These items use local browser storage so they remain available after a refresh."],
     ["Clipboard and downloads", "Copy and download actions run only when you choose them. Copied content can be read by applications where you paste it, and downloaded files are saved by your browser to a location you control."],
-    ["Bug report submissions", "When you submit the footer bug-report form, the title and description you provide are sent to Formspree for forwarding to the creator. Do not include passwords, tokens, payment details, or other sensitive information in a report."],
+    ["Bug report submissions", "When you submit the footer bug-report form, the title, description, optional email, and submission time are sent to Formspree for forwarding to the creator. Do not include passwords, tokens, payment details, or other sensitive information in a report."],
     ["Hosting and external links", "The hosting provider may process standard request data, such as an IP address, browser information, and timestamps, when the site loads. Links to the creator's portfolio or GitHub open third-party websites with their own privacy practices."],
     ["Your choices", "Use a tool's Clear action to remove its current content, or clear this site's browser storage to remove saved preferences and drafts. Avoid entering real passwords, tokens, customer data, or other sensitive information, especially on shared devices."],
   ]],
@@ -61,7 +61,7 @@ export default function LegalLinks() {
         <div ref={content} className="modal-scroll-content" onScroll={trackScroll}>
           <DialogHeader className="modal-head">
             <DialogTitle ref={titleRef} tabIndex={-1}>{title}</DialogTitle>
-            <DialogDescription><small>Last updated: December 18, 2026</small></DialogDescription>
+            <DialogDescription><small>Last updated: {page === "privacy" ? "December 19, 2026" : "December 18, 2026"}</small></DialogDescription>
           </DialogHeader>
           {sections.map(([heading, text]) => <section key={heading}><h4>{heading}</h4><p>{text}</p></section>)}
           <p>Questions? Contact the creator at <a href="mailto:marc.chris.noel.itable@gmail.com">marc.chris.noel.itable@gmail.com</a>.</p>

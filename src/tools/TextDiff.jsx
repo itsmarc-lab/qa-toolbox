@@ -12,9 +12,10 @@ const SEGMENTER = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segme
 const normalize = (s) => s.replace(/\r\n?/g, "\n");
 
 // Longest Common Subsequence of two lists. Returns [mark, leftItem, rightItem]; mark is " ", "-" or "+".
-function lcs(x, y, key = (s) => s) {
+export function lcs(x, y, key = (s) => s) {
   const a = x.map(key), b = y.map(key);
-  const t = Array.from({ length: x.length + 1 }, () => new Array(y.length + 1).fill(0));
+  // Store lengths as 32-bit integers; the full table is needed to reconstruct the same diff.
+  const t = Array.from({ length: x.length + 1 }, () => new Uint32Array(y.length + 1));
   for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--)
     t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
   const out = [];
@@ -144,7 +145,7 @@ export function Compare() {
       <button onClick={() => both((s) => s.toLowerCase())}>{icon("To lowercase")}To lowercase</button>
       <button onClick={() => both((s) => s.split("\n").sort().join("\n"))}>{icon("Sort lines")}Sort lines</button>
       <button onClick={() => both((s) => s.split("\n").map((l) => l.trim()).join("\n"))}>{icon("Trim whitespace")}Trim whitespace</button>
-      <button onClick={() => { setA(""); setB(""); setShown(false); }}>{icon("Clear")}Clear</button>
+      <button className="action-danger" onClick={() => { setA(""); setB(""); setShown(false); }}>{icon("Clear")}Clear</button>
     </div>
     {tooBig && <p role="alert">Too large: this comparison exceeds 4 million line pairs ({x.length} × {y.length}).</p>}
     {shown && !tooBig && <>
@@ -159,7 +160,7 @@ export function Compare() {
       <p className="caption">Preview</p>
       <div className="bar">
         <CopyButton label="Copy diff" value={diffText} disabled={!diffText} />
-        <button disabled={!diffText} onClick={() => downloadText("text-diff.txt", diffText)}>{icon("Download")}Download diff</button>
+        <button className="action-download" disabled={!diffText} onClick={() => downloadText("text-diff.txt", diffText)}>{icon("Download")}Download diff</button>
       </div>
       <div className="scroll"><table className={"diff " + o.view}>
         <caption className="sr-only">Text comparison results</caption>

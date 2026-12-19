@@ -63,7 +63,7 @@ export function Checklist() {
         if (!trimmed) edit(item.id, { t: "Untitled item" });
         else if (trimmed !== item.t) edit(item.id, { t: trimmed });
       }} />
-      <button aria-label={`Remove ${item.t}`} onClick={() => remove(item.id)}><X size={16} /></button>
+      <button className="action-danger" aria-label={`Remove ${item.t}`} onClick={() => remove(item.id)}><X size={16} /></button>
     </li>))}</ul>
     <Field label="New item" value={text} error={error} onChange={(value) => { setText(value); setError(""); }} onKeyDown={(e) => e.key === "Enter" && add()}
       onPaste={(e) => { const pasted = e.clipboardData.getData("text"); if (pasted.includes("\n")) { e.preventDefault(); addMany(parseList(pasted)); } }} />
@@ -72,8 +72,8 @@ export function Checklist() {
     <div className="bar">
       <button disabled={!parseList(bulk).length} onClick={() => { addMany(parseList(bulk)); setBulk(""); }}>{icon("Add")}Convert to items</button>
       <CopyButton label="Copy checklist" value={checklistText} disabled={!items.length} />
-      <button disabled={!items.length} onClick={() => downloadText("checklist.txt", checklistText)}>{icon("Export")}Export</button>
-      <button disabled={!items.length} onClick={() => setItems([])}>{icon("Clear")}Clear all</button>
+      <button className="action-download" disabled={!items.length} onClick={() => downloadText("checklist.txt", checklistText)}>{icon("Export")}Export</button>
+      <button className="action-danger" disabled={!items.length} onClick={() => setItems([])}>{icon("Clear")}Clear all</button>
     </div>
   </>);
 }

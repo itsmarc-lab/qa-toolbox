@@ -9,6 +9,7 @@ import Footer from "./Footer.jsx";
 import { Slot } from "./Side.jsx";
 import Loader from "./Skeleton.jsx";
 import Panel, { DEFAULTS } from "./Settings.jsx";
+import Offline from "./Offline.jsx";
 import { Button } from "@/components/ui/button";
 const DataGen = lazy(() => import("./tools/generate.jsx").then((m) => ({ default: m.DataGen })));
 const Json = lazy(() => import("./tools/JsonTool.jsx").then((m) => ({ default: m.Json })));
@@ -38,22 +39,22 @@ const validSettings = (value) => value && typeof value === "object" && !Array.is
 
 // Tool list, in the order of the design: [url, name, icon, icon color, component].
 const TOOLS = [
-  ["data", "Data Generator", Database, "#4fd69c", DataGen],
-  ["image", "Image Generator", Image, "#f5bd3f", ImageGen],
   ["stitch", "Screenshot Stitcher", Images, "#f59e0b", ScreenshotStitch],
+  ["image", "Image Generator", Image, "#f5bd3f", ImageGen],
   ["picker", "Image Color Picker", Pipette, "#e879f9", ColorPick],
+  ["contrast", "Color Contrast", Palette, "#f17ab4", Contrast],
+  ["data", "Data Generator", Database, "#4fd69c", DataGen],
   ["timezone", "Time Zone Converter", Globe, "#4fd69c", TimeZone],
   ["browser", "Browser Info", MonitorSmartphone, "#ff8a65", BrowserInfo],
-  ["contrast", "Color Contrast", Palette, "#f17ab4", Contrast],
-  ["json", "JSON Formatter", Braces, "#8b93ff", Json],
   ["bug", "Bug Report", Bug, "#f4707f", BugReport],
   ["qr", "QR and Deep Link", QrCode, "#55b8f5", QrLink],
+  ["checklist", "Test Checklist", ListChecks, "#68d97f", Checklist],
   ["compare", "Text Compare", FileDiff, "#b98af7", Compare],
   ["file", "File Validator", FileIcon, "#52d3bd", FileCheck],
   ["time", "Timestamp", Clock, "#f59a45", Timestamp],
   ["regex", "Regex Tester", RegexIcon, "#a9b4ff", Regex],
   ["encoder", "Encoder / Decoder", Binary, "#6ea8ff", Encoder],
-  ["checklist", "Test Checklist", ListChecks, "#68d97f", Checklist],
+  ["json", "JSON Formatter", Braces, "#8b93ff", Json],
   ["price", "Price Calculator", Calculator, "#d8b25a", Price],
 ];
 
@@ -140,6 +141,7 @@ export default function App() {
     <header><Link to="/" className="brand"><Blocks aria-hidden="true" /><h1>QA Toolbox</h1></Link>
       <div className="actions">
         <Button variant="ghost" size="icon" aria-label={dark ? "Use light mode" : "Use dark mode"} onClick={() => setTheme(dark ? "light" : "dark")}><span className="swap" key={String(dark)}>{dark ? <Sun /> : <Moon />}</span></Button>
+        <Offline />
         <Button variant="ghost" size="icon" aria-label="Settings" aria-expanded={panel} aria-controls="settings" onClick={() => { setPanel(!panel); setSpins(spins + 1); }}><span key={spins} className={spins ? "spin" : ""}><Settings /></span></Button>
       </div>
       <Panel open={panel} s={s} setS={setS} dark={dark} setTheme={setTheme} onClose={() => setPanel(false)} onReset={() => { setS(DEFAULTS); setTheme(""); }} />
