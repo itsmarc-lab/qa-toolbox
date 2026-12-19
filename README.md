@@ -1,6 +1,6 @@
-# QA Toolbox — v1.0.1
+# QA Toolbox — v1.0.2
 
-[![Version](https://img.shields.io/badge/version-1.0.1-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
+[![Version](https://img.shields.io/badge/version-1.0.2-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
 [![Node.js](https://img.shields.io/badge/node-20.19%2B_(20.x)_or_22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
