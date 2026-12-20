@@ -4,6 +4,21 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the version numbers follow
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [1.1.0] - 2026-12-20
+
+### Changed
+- Migrated footer bug reports from Formspree to W3Forms and added structured report fields with validation.
+- Numbered report fields for notification ordering, retained a single email field for reply-to, and formatted submission times in Philippine time.
+- Updated the privacy notice and W3Forms configuration instructions.
+
+### Added
+- A confirmation after successful submission and visible error feedback that preserves entered details when submission fails.
+- A timeout with a warning when a submission's outcome cannot be confirmed.
+
+### Fixed
+- Made the bug-report modal scrollable on mobile and desktop, starting at the top when opened.
+- Prevented focused and invalid field outlines from being clipped at the modal edges.
+
 ## [1.0.2] - 2026-12-19
 
 ### Fixed

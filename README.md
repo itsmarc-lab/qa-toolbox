@@ -1,13 +1,13 @@
-# QA Toolbox — v1.0.2
+# QA Toolbox — v1.1.0
 
-[![Version](https://img.shields.io/badge/version-1.0.2-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
 [![Node.js](https://img.shields.io/badge/node-20.19%2B_(20.x)_or_22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/tailwind_css-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-JavaScript-000000?style=flat-square&logo=shadcnui&logoColor=white)](https://ui.shadcn.com/)
 
-QA Toolbox is a browser-based collection of practical software-testing utilities. It uses no account, analytics, advertising, or tracking cookies. Tool inputs and files stay in the browser; the optional bug-report form sends its contents to Formspree.
+QA Toolbox is a browser-based collection of practical software-testing utilities. It uses no account, analytics, advertising, or tracking cookies. Tool inputs and files stay in the browser; the optional bug-report form sends its contents to W3Forms.
 
 ## Included tools
 
@@ -38,10 +38,12 @@ The toolbox currently includes 17 tools:
 - Image upload areas also accept pasted images; supported formats and size limits are shown in each tool.
 - Select the info button beside a tool's title for usage steps and a tip.
 - Copy, download, or export results where supported. Generated data and tokens are for testing, not production use.
+- To report a toolbox issue, select **Report a bug** in the footer. Fill in the required title, reproduction steps, expected result, and actual result; browser/device and email are optional. Attachments are not supported.
+- After a successful report, the form closes and shows a confirmation. If submission fails, an error appears at the bottom of the form and the entered details remain available.
 
 ## Main features
 
-- Browser-only processing with no account or backend.
+- Browser-only tool processing with no account or application backend; the optional footer report is sent to W3Forms.
 - shadcn/ui design-system primitives with the existing QA Toolbox theme, responsive tokens, and dark-mode support.
 - Responsive mobile and desktop layouts.
 - Search, pinned favorites, grid/list views, and keyboard shortcut (`Ctrl/⌘ K`).
@@ -63,6 +65,10 @@ While online, open the toolbox to check for updates. When an update is ready, cl
 ## Run
 
 Requires Node.js 20.19 or later in the 20.x series, or Node.js 22.12 or later.
+
+For the footer bug-report form, copy your [W3Forms](https://w3forms.com/) access key from **Share → Use your own HTML form** and add `VITE_W3FORMS_ACCESS_KEY=your-access-key` to `.env.local` before starting or building. Add your deployed domain in the W3Forms **Allowed Domains** settings. Set the same variable in your hosting provider's build settings and rebuild when deploying. The key is included in the public build; do not put private credentials in `VITE_` variables. Without the key, the form displays a configuration error.
+
+Report fields use numbered labels to encourage the intended notification order; W3Forms controls how fields appear in its dashboard and emails. Submission time is shown in Philippine time (Asia/Manila). The email is sent once as `email` for W3Forms' reply-to configuration, so it may appear after the numbered fields. Reports require an internet connection and cannot include attachments.
 
 ```sh
 npm ci
@@ -94,4 +100,4 @@ After committing the changelog and other changes, `npm run release:patch`, `npm 
 
 ## Privacy
 
-Tool inputs and files are processed locally in the browser. When submitted, the optional footer bug-report form sends the title, description, optional email, and submission time to Formspree. Browser hosting providers may still record standard request logs when the site is loaded.
+Tool inputs and files are processed locally in the browser. When submitted, the optional footer bug-report form sends the title, reproduction steps, expected and actual results, optional browser/device and email, and submission time to W3Forms for storage and forwarding. Browser hosting providers may still record standard request logs when the site is loaded.
