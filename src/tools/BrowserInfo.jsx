@@ -1,6 +1,7 @@
 import CopyButton from "../CopyButton.jsx";
 // BROWSER INFO: details about the current browser and device, ready to paste into a bug report.
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import { Output, downloadText } from "../ui.jsx";
 import { icon } from "../icons.jsx";
 
@@ -104,6 +105,6 @@ export function BrowserInfo() {
     <Output text={summary} />
     <div className="cols">{Object.entries(data).map(([title, rows]) => <section key={title}><h3>{title}</h3>
       <dl className="facts">{Object.entries(rows).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>)}</div>
-    <p><small>Some browsers hide or freeze details, especially on iPhone and Mac. Check the real OS version on the device.</small></p>
+    <p className="browser-info-note"><Info size={16} aria-hidden="true" /><span>Some browsers hide or freeze details, especially on iPhone and Mac. Check the real OS version on the device.</span></p>
   </>);
 }

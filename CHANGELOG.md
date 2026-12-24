@@ -4,6 +4,25 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the version numbers follow
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [Unreleased]
+
+## [1.2.0] - 2026-12-24
+
+### Added
+- Added adjustable font sizes for newly placed Screenshot Stitcher text annotations.
+
+### Changed
+- Refreshed the interface with shadcn/ui Mira styling, neutral surfaces, Inter typography, and theme-matched accent swatches while retaining the indigo default.
+- Standardized regular action button sizing while preserving action colors, icon animations, and specialized touch controls.
+- Expanded the Screenshot Stitcher page on wide screens to match other wide-layout tools.
+- Centered and limited the size of the Screenshot Stitcher annotation canvas.
+- Limited the annotation text field width on desktop while keeping it responsive on mobile.
+- Aligned the local-processing footer indicator with the utility count on wide screens.
+- Matched the Browser Info note's icon to the other tool notes.
+
+### Fixed
+- Kept annotation text and its background together when scaling comparison previews and exports.
+
 ## [1.1.0] - 2026-12-20
 
 ### Changed

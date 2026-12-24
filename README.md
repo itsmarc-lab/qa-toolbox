@@ -1,6 +1,6 @@
-# QA Toolbox — v1.1.0
+# QA Toolbox — v1.2.0
 
-[![Version](https://img.shields.io/badge/version-1.1.0-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-3346c9?style=flat-square)](https://github.com/itsmarc-lab/qa-toolbox/releases)
 [![Node.js](https://img.shields.io/badge/node-20.19%2B_(20.x)_or_22.12%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
@@ -13,7 +13,7 @@ QA Toolbox is a browser-based collection of practical software-testing utilities
 
 The toolbox currently includes 17 tools:
 
-- **Screenshot Stitcher** — uploads, drops, or pastes multiple screenshots, reorders them, adds labels and annotations, chooses side-by-side/stacked/grid layouts, and exports a comparison as PNG, JPG, or WEBP.
+- **Screenshot Stitcher** — uploads, drops, or pastes multiple screenshots, reorders them, adds labels and annotations with adjustable text size, chooses side-by-side/stacked/grid layouts, and exports a comparison as PNG, JPG, or WEBP.
 - **Image Generator** — creates PNG, JPG, WEBP, GIF, and BMP placeholders with custom dimensions, colors, icons, text, and optional exact file sizes.
 - **Image Color Picker** — uploads, drops, or pastes images; zooms, pans, samples exact colors, and copies HEX/RGB/HSL values.
 - **Color Contrast** — checks WCAG contrast ratios and provides conversion, harmonies, tints, shades, palettes, and image sampling.
@@ -36,6 +36,7 @@ The toolbox currently includes 17 tools:
 - Search for a tool or select one from the home page. Pin frequently used tools with the star.
 - Enter or upload your test data, adjust the available options, and review the result or preview.
 - Image upload areas also accept pasted images; supported formats and size limits are shown in each tool.
+- In Screenshot Stitcher, set the text font size from 8 to 256 px before placing a new text annotation. Existing annotations keep their original size.
 - Select the info button beside a tool's title for usage steps and a tip.
 - Copy, download, or export results where supported. Generated data and tokens are for testing, not production use.
 - To report a toolbox issue, select **Report a bug** in the footer. Fill in the required title, reproduction steps, expected result, and actual result; browser/device and email are optional. Attachments are not supported.
@@ -44,10 +45,10 @@ The toolbox currently includes 17 tools:
 ## Main features
 
 - Browser-only tool processing with no account or application backend; the optional footer report is sent to W3Forms.
-- shadcn/ui design-system primitives with the existing QA Toolbox theme, responsive tokens, and dark-mode support.
+- shadcn/ui Mira styling with neutral light/dark surfaces, Inter typography, and the QA Toolbox indigo accent.
 - Responsive mobile and desktop layouts.
 - Search, pinned favorites, grid/list views, and keyboard shortcut (`Ctrl/⌘ K`).
-- Light/dark themes, accent palettes, high contrast, readable font, link underline, and reduced-motion settings.
+- Light/dark themes with matching accent swatches, high contrast, readable font, link underline, and reduced-motion settings.
 - Local persistence for settings, pinned tools, checklist, picked colors, bug draft, and time-zone choices.
 - Accessible labels, validation messages, keyboard controls, reduced-motion support, and touch-friendly controls.
 - Copy, export, and download actions for supported tool outputs.

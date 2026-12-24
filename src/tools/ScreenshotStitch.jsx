@@ -25,8 +25,34 @@ export function encodeComparison(canvas, format) {
   });
 }
 
+// Rasterize text and its background together before any comparison scaling.
+function drawTextAnnotation(ctx, annotation, imageWidth, imageHeight) {
+  const { x, y, text, color } = annotation, fontSize = annotation.size || 32;
+  const canvas = document.createElement("canvas"), textCtx = canvas.getContext("2d");
+  const setFont = () => {
+    textCtx.font = `700 ${fontSize}px system-ui, sans-serif`;
+    textCtx.textAlign = "left";
+    textCtx.textBaseline = "top";
+  };
+  setFont();
+  const metrics = textCtx.measureText(text), padding = fontSize * .35;
+  const left = Math.max(0, Math.floor(Math.min(x - padding, x - (metrics.actualBoundingBoxLeft ?? 0))));
+  const top = Math.max(0, Math.floor(Math.min(y - padding, y - (metrics.actualBoundingBoxAscent ?? 0))));
+  const right = Math.min(imageWidth, Math.ceil(Math.max(x + metrics.width + padding, x + (metrics.actualBoundingBoxRight ?? metrics.width))));
+  const bottom = Math.min(imageHeight, Math.ceil(Math.max(y + fontSize + padding, y + (metrics.actualBoundingBoxDescent ?? fontSize))));
+  if (right <= left || bottom <= top) return;
+  canvas.width = right - left; canvas.height = bottom - top;
+  setFont();
+  textCtx.fillStyle = "rgba(17,24,39,.82)";
+  textCtx.fillRect(x - padding - left, y - padding - top, metrics.width + padding * 2, fontSize + padding * 2);
+  textCtx.fillStyle = color;
+  textCtx.fillText(text, x - left, y - top);
+  ctx.drawImage(canvas, left, top);
+}
+
 // Draw a single annotation in source-image coordinates.
-function drawAnnotation(ctx, annotation) {
+function drawAnnotation(ctx, annotation, imageWidth, imageHeight) {
+  if (annotation.type === "text") return drawTextAnnotation(ctx, annotation, imageWidth, imageHeight);
   ctx.save();
   ctx.strokeStyle = annotation.color;
   ctx.fillStyle = annotation.color;
@@ -49,17 +75,6 @@ function drawAnnotation(ctx, annotation) {
     if (annotation.points.length < 2) return ctx.restore();
     ctx.beginPath(); ctx.moveTo(annotation.points[0].x, annotation.points[0].y);
     annotation.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y)); ctx.stroke();
-  } else if (annotation.type === "text") {
-    const fontSize = annotation.size || 32;
-    ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    const metrics = ctx.measureText(annotation.text);
-    const padding = fontSize * .35;
-    ctx.fillStyle = "rgba(17,24,39,.82)";
-    ctx.fillRect(annotation.x - padding, annotation.y - padding, metrics.width + padding * 2, fontSize + padding * 2);
-    ctx.fillStyle = annotation.color;
-    ctx.fillText(annotation.text, annotation.x, annotation.y);
   }
   ctx.restore();
 }
@@ -126,7 +141,7 @@ export function composeCanvas(images, layout, gap, padding, background, labelPos
     ctx.drawImage(block.image.element, x, imageY, block.width, block.height);
     ctx.save(); ctx.translate(x, imageY);
     ctx.scale(block.width / block.image.element.naturalWidth, block.height / block.image.element.naturalHeight);
-    block.image.annotations.forEach((annotation) => drawAnnotation(ctx, annotation));
+    block.image.annotations.forEach((annotation) => drawAnnotation(ctx, annotation, block.image.element.naturalWidth, block.image.element.naturalHeight));
     ctx.restore();
   };
   if (plan.layout === "Side by side") {
@@ -151,6 +166,7 @@ export default function ScreenshotStitch() {
   const [layout, setLayout] = useState("Side by side"), [labelPosition, setLabelPosition] = useState("Above");
   const [gap, setGap] = useState("24"), [padding, setPadding] = useState("24"), [background, setBackground] = useState("#f3f5f9");
   const [tool, setTool] = useState("rect"), [color, setColor] = useState("#ef4444"), [width, setWidth] = useState("5"), [text, setText] = useState("Difference");
+  const [fontSize, setFontSize] = useState("32");
   const [format, setFormat] = useState("PNG");
   const [error, setError] = useState(""), [exporting, setExporting] = useState(false), [draggedId, setDraggedId] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -161,6 +177,7 @@ export default function ScreenshotStitch() {
   const paddingValue = Number.isFinite(+padding) && +padding >= 0 ? +padding : 0;
   const gapError = gap.trim() !== "" && Number.isFinite(+gap) && +gap >= 0 ? "" : "Enter 0 or more.";
   const paddingError = padding.trim() !== "" && Number.isFinite(+padding) && +padding >= 0 ? "" : "Enter 0 or more.";
+  const fontSizeError = fontSize.trim() !== "" && Number.isInteger(+fontSize) && +fontSize >= 8 && +fontSize <= 256 ? "" : "Enter a whole number from 8 to 256.";
 
   useEffect(() => () => { ++uploadRequest.current; urls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
   useEffect(() => {
@@ -178,8 +195,8 @@ export default function ScreenshotStitch() {
     canvas.width = selected.element.naturalWidth; canvas.height = selected.element.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(selected.element, 0, 0);
-    selected.annotations.forEach((annotation) => drawAnnotation(ctx, annotation));
-    if (draft) drawAnnotation(ctx, draft);
+    selected.annotations.forEach((annotation) => drawAnnotation(ctx, annotation, canvas.width, canvas.height));
+    if (draft) drawAnnotation(ctx, draft, canvas.width, canvas.height);
   }, [selected, draft]);
 
   const loadFile = async (file, labelIndex) => {
@@ -246,7 +263,9 @@ export default function ScreenshotStitch() {
     const p = point(event);
     if (tool === "text") {
       if (!text.trim()) return setError("Enter annotation text first.");
-      updateSelected({ annotations: [...selected.annotations, { type: "text", x: p.x, y: p.y, text: text.trim(), color, size: 32 }] });
+      if (fontSizeError) return setError("Enter a valid annotation font size first.");
+      setError("");
+      updateSelected({ annotations: [...selected.annotations, { type: "text", x: p.x, y: p.y, text: text.trim(), color, size: +fontSize }] });
       return;
     }
     drawing.current = true; event.currentTarget.setPointerCapture(event.pointerId);
@@ -315,6 +334,7 @@ export default function ScreenshotStitch() {
           <div className="screenshot-tool-settings">
             <label className="field"><span>Color</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
             <Field label="Line width" type="number" min="1" max="20" value={width} onChange={setWidth} />
+            {tool === "text" && <Field label="Font size (px)" type="number" min="8" max="256" step="1" value={fontSize} onChange={setFontSize} error={fontSizeError} />}
           </div>
           {tool === "text" && <Field label="Text" value={text} onChange={setText} />}
           <div className="screenshot-tool-actions">

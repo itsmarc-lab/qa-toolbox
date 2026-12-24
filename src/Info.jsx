@@ -22,7 +22,7 @@ const INFO = {
   browser: ["Shows details about the browser and device you are using.", ["Open this page on the device you are testing.", "Tap Copy summary for a bug report, or Copy all for everything.", "Paste it into your report."], "iPhone and Mac may report an older OS version, so confirm it in device settings."],
   picker: ["Picks exact colors from any image.", ["Upload, drop or paste an image.", "Zoom and drag to inspect details, then tap to save a color.", "Tap a marker to remove it or copy a value."], "Use a PNG screenshot for the most exact colors."],
   price: ["Works out the expected checkout total.", ["Enter price, quantity, discounts, tax and shipping.", "On desktop, select a field to enter numbers with the shared keypad.", "Compare the detailed total with what the app shows."], "Percent discount is applied first, then a capped voucher, tax and shipping."],
-  stitch: ["Creates one comparison image from multiple screenshots.", ["Upload, drop or paste two or more screenshots.", "Reorder them, edit labels and choose a layout.", "Select an image and add highlights, arrows, pen marks or text.", "Choose PNG, JPG or WEBP and download the comparison."], "The labels and annotations are included in the exported image."],
+  stitch: ["Creates one comparison image from multiple screenshots.", ["Upload, drop or paste two or more screenshots.", "Reorder them, edit labels and choose a layout.", "Select an image and add highlights, arrows, pen marks or text. Set the font size before placing text.", "Choose PNG, JPG or WEBP and download the comparison."], "The labels and annotations are included in the exported image."],
 };
 
 export default function Info({ id, name }) {

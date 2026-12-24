@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 
 export const DEFAULTS = { size: 100, accent: "indigo", contrast: false, font: false, links: false, motion: false };
 const ACCENTS = [
-  ["indigo", "Indigo", "#6366f1"], ["blue", "Blue", "#2563eb"], ["cyan", "Cyan", "#0891b2"],
-  ["teal", "Teal", "#0d9488"], ["emerald", "Emerald", "#059669"], ["green", "Green", "#16a34a"],
-  ["orange", "Orange", "#ea580c"], ["red", "Red", "#dc2626"], ["pink", "Pink", "#db2777"],
-  ["purple", "Purple", "#9333ea"], ["violet", "Violet", "#7c3aed"], ["rose", "Rose", "#e11d48"],
+  ["indigo", "Indigo"], ["blue", "Blue"], ["cyan", "Cyan"],
+  ["teal", "Teal"], ["emerald", "Emerald"], ["green", "Green"],
+  ["orange", "Orange"], ["red", "Red"], ["pink", "Pink"],
+  ["purple", "Purple"], ["violet", "Violet"], ["rose", "Rose"],
 ];
 const SWITCHES = [["contrast", "High contrast"], ["font", "Readable font & spacing"], ["links", "Underline all links"], ["motion", "Reduce motion"]];
 
@@ -25,7 +25,7 @@ export default function Settings({ open, s, setS, dark, setTheme, onClose, onRes
       <p>Color mode</p>
       <div className="settings-options">{choice("Light", !dark, () => setTheme("light"), "Light")}{choice("Dark", dark, () => setTheme("dark"), "Dark")}</div>
       <p>Accent color</p>
-      <div className="settings-options accent-options">{ACCENTS.map(([id, name, color]) => <Button key={id} variant="outline" className="swatch" style={{ background: color }} aria-label={name} aria-pressed={s.accent === id} onClick={() => update({ accent: id })} />)}</div>
+      <div className="settings-options accent-options">{ACCENTS.map(([id, name]) => <Button key={id} variant="outline" className="swatch" style={{ background: `var(--accent-${id})` }} aria-label={name} aria-pressed={s.accent === id} onClick={() => update({ accent: id })} />)}</div>
       <p>Reading &amp; vision</p>
       {SWITCHES.map(([key, label]) => choice(label, s[key], () => update({ [key]: !s[key] }), <><span className="lead">{icon(label)}{label}</span><span className="sw" aria-hidden="true" /></>))}
       <Button variant="outline" size="sm" className="opt" onClick={onReset}>{icon("Reset to defaults")}Reset to defaults</Button>
